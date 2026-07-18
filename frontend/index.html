@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Dehla Pakad</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" href="data:," />
+</head>
+<body>
+  <div id="app">
+
+    <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+    <button id="mute-toggle" class="icon-btn mute-toggle" type="button" aria-label="Toggle sound" aria-pressed="false">
+      <svg viewBox="0 0 24 24" class="icon-sound-on"><path fill="currentColor" d="M4 9v6h4l5 5V4L8 9H4z"/><path fill="currentColor" d="M16.5 12a4.5 4.5 0 0 0-2.3-3.9v7.8a4.5 4.5 0 0 0 2.3-3.9zM14.2 4v2.1c3 .9 5.3 3.6 5.3 6.9s-2.3 6-5.3 6.9V22c4.1-.9 7.3-4.5 7.3-9s-3.2-8.1-7.3-9z"/></svg>
+      <svg viewBox="0 0 24 24" class="icon-sound-off"><path fill="currentColor" d="M4 9v6h4l5 5V4L8 9H4z"/><path fill="currentColor" d="m19.8 8.6-1.4-1.4-2.5 2.5-2.5-2.5-1.4 1.4 2.5 2.5-2.5 2.5 1.4 1.4 2.5-2.5 2.5 2.5 1.4-1.4-2.5-2.5z"/></svg>
+    </button>
+
+    <!-- ============================================================ NAME -->
+    <section id="screen-name" class="screen" data-screen="name">
+      <div class="name-wrap">
+        <div class="brand-mark">Dehla <span>Pakad</span></div>
+        <p class="tagline">Four seats. Two teams. One suit turns trump.</p>
+        <form id="name-form" class="panel panel-narrow">
+          <label for="name-input">What should we call you at the table?</label>
+          <input id="name-input" name="name" maxlength="24" autocomplete="off" placeholder="Your name" required />
+          <button type="submit" class="btn btn-primary btn-block">Sit down</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ============================================================ MENU -->
+    <section id="screen-menu" class="screen" data-screen="menu">
+      <div class="menu-wrap">
+        <div class="brand-mark small">Dehla <span>Pakad</span></div>
+        <p class="playing-as">Playing as <strong id="menu-player-name"></strong> · <button id="change-name-btn" class="link-btn" type="button">change</button></p>
+        <div class="menu-actions">
+          <button id="menu-host-btn" class="btn btn-primary btn-block btn-large" type="button">Host a table</button>
+          <button id="menu-join-btn" class="btn btn-secondary btn-block btn-large" type="button">Join by code</button>
+          <button id="menu-browse-btn" class="btn btn-secondary btn-block btn-large" type="button">Browse LAN tables</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ HOST -->
+    <section id="screen-host" class="screen" data-screen="host">
+      <div class="menu-wrap">
+        <button class="link-btn back-btn" data-back="menu" type="button">&larr; Back</button>
+        <h2 class="screen-title">Host a table</h2>
+        <form id="host-form" class="panel panel-narrow">
+          <label for="host-room-name">Table name</label>
+          <input id="host-room-name" maxlength="32" autocomplete="off" placeholder="e.g. Terrace Table" />
+          <label for="host-target-score">Target score</label>
+          <input id="host-target-score" type="number" min="10" max="1000" step="10" value="100" />
+          <button type="submit" class="btn btn-primary btn-block">Create table</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ============================================================ JOIN -->
+    <section id="screen-join" class="screen" data-screen="join">
+      <div class="menu-wrap">
+        <button class="link-btn back-btn" data-back="menu" type="button">&larr; Back</button>
+        <h2 class="screen-title">Join by code</h2>
+        <form id="join-form" class="panel panel-narrow">
+          <label for="join-code">5-letter table code</label>
+          <input id="join-code" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABCDE" class="code-input" required />
+          <button type="submit" class="btn btn-primary btn-block">Join table</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- =========================================================== BROWSE -->
+    <section id="screen-browse" class="screen" data-screen="browse">
+      <div class="menu-wrap wide">
+        <button class="link-btn back-btn" data-back="menu" type="button">&larr; Back</button>
+        <h2 class="screen-title">Tables on this network</h2>
+        <div id="lan-room-list" class="lan-room-list"></div>
+        <p id="lan-empty-state" class="empty-state hidden">
+          No tables found yet. Ask someone to host, or check they're on the same network.
+        </p>
+      </div>
+    </section>
+
+    <!-- ============================================================ LOBBY -->
+    <section id="screen-lobby" class="screen" data-screen="lobby">
+      <div class="lobby-wrap">
+        <div class="lobby-header">
+          <div>
+            <h2 class="screen-title" id="lobby-room-name">Table</h2>
+            <p class="lobby-code-row">
+              Code <span id="lobby-room-code" class="room-code"></span>
+              <button id="copy-code-btn" class="link-btn" type="button">copy</button>
+              <button id="copy-link-btn" class="link-btn" type="button">copy join link</button>
+            </p>
+          </div>
+          <button id="leave-lobby-btn" class="btn btn-ghost" type="button">Leave</button>
+        </div>
+
+        <div class="seat-grid" id="lobby-seats"></div>
+
+        <div class="lobby-controls panel">
+          <div class="target-score-row">
+            <label for="lobby-target-score">Target score</label>
+            <input id="lobby-target-score" type="number" min="10" max="1000" step="10" />
+            <span id="lobby-target-score-readonly" class="hidden"></span>
+          </div>
+          <button id="start-game-btn" class="btn btn-primary btn-large" type="button" disabled>Start game</button>
+          <p id="lobby-hint" class="hint-text">Waiting for 4 players to take a seat&hellip;</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ TABLE -->
+    <section id="screen-table" class="screen" data-screen="table">
+      <div class="table-scene">
+        <div class="scoreboard" id="scoreboard"></div>
+
+        <div class="table-surface">
+          <div class="trump-indicator" id="trump-indicator">
+            <span class="trump-label">Trump</span>
+            <span class="trump-value" id="trump-value">not yet revealed</span>
+          </div>
+
+          <div class="seat seat-north" id="seat-pos-north"></div>
+          <div class="seat seat-east" id="seat-pos-east"></div>
+          <div class="seat seat-south" id="seat-pos-south"></div>
+          <div class="seat seat-west" id="seat-pos-west"></div>
+
+          <div class="trick-area" id="trick-area"></div>
+        </div>
+
+        <div class="turn-banner" id="turn-banner"></div>
+
+        <div class="your-hand-wrap">
+          <div class="your-hand" id="your-hand"></div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="round-end-overlay">
+        <div class="overlay-panel">
+          <h2 id="round-end-title">Round Complete</h2>
+          <div class="clean-sweep-banner hidden" id="clean-sweep-banner">Clean Sweep &mdash; Kot!</div>
+          <div class="tally-grid" id="tally-grid"></div>
+          <button id="round-end-continue" class="btn btn-primary" type="button">Continue</button>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="deal-overlay">
+        <div class="deal-message" id="deal-message">Dealing&hellip;</div>
+      </div>
+    </section>
+
+    <!-- ========================================================== SUMMARY -->
+    <section id="screen-summary" class="screen" data-screen="summary">
+      <div class="summary-wrap">
+        <h2 class="summary-winner" id="summary-winner">Team A wins!</h2>
+        <div class="summary-scores" id="summary-scores"></div>
+        <div id="summary-history" class="summary-history"></div>
+        <div class="summary-actions">
+          <button id="play-again-btn" class="btn btn-primary btn-large hidden" type="button">Play again</button>
+          <button id="back-to-menu-btn" class="btn btn-secondary btn-large" type="button">Back to menu</button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
