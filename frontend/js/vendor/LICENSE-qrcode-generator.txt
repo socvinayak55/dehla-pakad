@@ -1,0 +1,13 @@
+qrcode-generator
+Copyright (c) 2009 Kazuhiko Arase
+https://github.com/kazuhikoarase/qrcode-generator
+
+Licensed under the MIT License:
+http://www.opensource.org/licenses/mit-license.php
+
+Vendored locally (frontend/js/vendor/qrcode-generator.mjs, from npm
+package qrcode-generator@2.0.4) so the LAN join QR code works with zero
+internet access at runtime, consistent with the rest of this project's
+bundled assets.
+
+The word 'QR Code' is a registered trademark of DENSO WAVE INCORPORATED.

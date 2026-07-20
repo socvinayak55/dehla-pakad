@@ -32,6 +32,14 @@ class RoomError(ValueError):
     """User-facing room/lobby error (full room, not host, bad seat, etc.)."""
 
 
+DEFAULT_AVATAR = "\U0001F642"  # slightly smiling face
+ALLOWED_AVATARS = {
+    DEFAULT_AVATAR, "\U0001F60E", "\U0001F920", "\U0001F984", "\U0001F98A",
+    "\U0001F431", "\U0001F436", "\U0001F43C", "\U0001F438", "\U0001F47B",
+    "\U0001F916", "\U0001F9D9",
+}
+
+
 @dataclass
 class Player:
     player_id: str
@@ -41,6 +49,7 @@ class Player:
     connected: bool = True
     is_host: bool = False
     joined_at: float = field(default_factory=time.time)
+    avatar: str = DEFAULT_AVATAR
 
     def public_dict(self) -> dict:
         return {
@@ -50,6 +59,7 @@ class Player:
             "team": (self.seat % 2) if self.seat is not None else None,
             "connected": self.connected,
             "is_host": self.is_host,
+            "avatar": self.avatar,
         }
 
 
@@ -78,12 +88,14 @@ class Room:
         return None
 
     # ------------------------------------------------------------ membership
-    def add_player(self, name: str) -> Player:
+    def add_player(self, name: str, avatar: Optional[str] = None) -> Player:
         if self.status != "lobby":
             raise RoomError("this table has already started playing")
         if len(self.seated_players()) >= 4:
             raise RoomError("room is full")
         name = (name or "Player").strip()[:24] or "Player"
+        if avatar not in ALLOWED_AVATARS:
+            avatar = DEFAULT_AVATAR
 
         player = Player(
             player_id=uuid.uuid4().hex,
@@ -91,6 +103,7 @@ class Room:
             name=name,
             seat=self.open_seats()[0],
             is_host=len(self.players) == 0,
+            avatar=avatar,
         )
         self.players[player.player_id] = player
         return player

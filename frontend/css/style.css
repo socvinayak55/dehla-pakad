@@ -16,8 +16,9 @@
   --gold-dim: rgba(199, 154, 62, 0.35);
 
   --ivory: #f3ead8;
-  --ivory-dim: rgba(243, 234, 216, 0.68);
-  --ivory-faint: rgba(243, 234, 216, 0.4);
+  --ivory-rgb: 243, 234, 216;
+  --ivory-dim: rgba(var(--ivory-rgb), 0.68);
+  --ivory-faint: rgba(var(--ivory-rgb), 0.4);
 
   --ink: #1c140d;
 
@@ -31,6 +32,9 @@
 
   --danger: #d0554a;
   --success: #5da97e;
+
+  --surface-rgb: 8, 30, 24;
+  --surface-rgb-2: 8, 20, 16;
 
   --radius-lg: 26px;
   --radius-md: 16px;
@@ -48,6 +52,31 @@
   --dur-slow: 650ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* Light theme: same "Baithak" identity, reworked for a bright cream table
+   cloth instead of the deep-emerald felt - swaps the surface/felt/ivory
+   trio only, so every component built on those variables re-themes for
+   free. Applied via [data-theme="light"] on <html>, set by app.js from the
+   settings panel or the OS color-scheme when left on "auto". */
+:root[data-theme="light"] {
+  --felt: #ece1c4;
+  --felt-deep: #ddcda2;
+  --felt-light: #f8f1dc;
+  --felt-rim: #c9b47f;
+
+  --gold-dim: rgba(153, 111, 30, 0.35);
+
+  --ivory: #2a1f14;
+  --ivory-rgb: 42, 31, 20;
+
+  --surface-rgb: 255, 255, 255;
+  --surface-rgb-2: 255, 250, 240;
+
+  --shadow-lg: 0 24px 60px rgba(60, 45, 20, 0.18);
+  --shadow-md: 0 10px 26px rgba(60, 45, 20, 0.14);
+  --shadow-card: 0 6px 14px rgba(60, 45, 20, 0.22);
+}
+:root[data-theme="light"] body::before { opacity: 0.03; }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -108,15 +137,15 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 }
 .btn-primary:hover:not(:disabled) { box-shadow: 0 8px 22px rgba(199, 154, 62, 0.5); transform: translateY(-1px); }
 .btn-secondary {
-  background: rgba(243, 234, 216, 0.08);
+  background: rgba(var(--ivory-rgb), 0.08);
   color: var(--ivory);
-  border-color: rgba(243, 234, 216, 0.25);
+  border-color: rgba(var(--ivory-rgb), 0.25);
 }
-.btn-secondary:hover:not(:disabled) { background: rgba(243, 234, 216, 0.15); }
+.btn-secondary:hover:not(:disabled) { background: rgba(var(--ivory-rgb), 0.15); }
 .btn-ghost {
   background: transparent;
   color: var(--ivory-dim);
-  border-color: rgba(243, 234, 216, 0.2);
+  border-color: rgba(var(--ivory-rgb), 0.2);
 }
 .btn-ghost:hover { color: var(--ivory); border-color: var(--ivory-dim); }
 .btn-block { width: 100%; }
@@ -149,7 +178,7 @@ input[type="text"], input[type="number"], input:not([type]) {
   width: 100%;
   padding: 0.7em 0.9em;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(243, 234, 216, 0.25);
+  border: 1px solid rgba(var(--ivory-rgb), 0.25);
   background: rgba(0, 0, 0, 0.2);
   color: var(--ivory);
   font-size: 1rem;
@@ -158,7 +187,7 @@ input.code-input { text-transform: uppercase; letter-spacing: 0.35em; text-align
 input::placeholder { color: var(--ivory-faint); }
 
 .panel {
-  background: rgba(8, 30, 24, 0.55);
+  background: rgba(var(--surface-rgb), 0.55);
   border: 1px solid var(--gold-dim);
   border-radius: var(--radius-lg);
   padding: 1.8em;
@@ -178,7 +207,7 @@ input::placeholder { color: var(--ivory-faint); }
 }
 .toast {
   pointer-events: auto;
-  background: rgba(8, 20, 16, 0.92);
+  background: rgba(var(--surface-rgb-2), 0.92);
   border: 1px solid var(--gold-dim);
   color: var(--ivory);
   padding: 0.7em 1.2em;
@@ -190,10 +219,120 @@ input::placeholder { color: var(--ivory-faint); }
 .toast.error { border-color: var(--danger); color: #ffd9d4; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
 
-.mute-toggle { position: fixed; top: 18px; right: 18px; z-index: 150; }
+.header-icons { position: fixed; top: 18px; right: 18px; z-index: 150; display: flex; gap: 0.6em; }
 .mute-toggle .icon-sound-off { display: none; }
 .mute-toggle[aria-pressed="true"] .icon-sound-on { display: none; }
 .mute-toggle[aria-pressed="true"] .icon-sound-off { display: block; }
+
+/* ------------------------------------------------------------ settings */
+.settings-panel { max-width: 380px; text-align: left; }
+.settings-panel h2 { text-align: center; margin-bottom: 0.8em; }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin-bottom: 1em; }
+.settings-row label { margin: 0; }
+.settings-row select {
+  padding: 0.5em 0.7em;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(var(--ivory-rgb), 0.25);
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--ivory);
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
+/* -------------------------------------------------------------- avatars */
+.avatar-picker { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.5em; margin-bottom: 0.4em; }
+.avatar-option {
+  font-size: 1.4rem;
+  aspect-ratio: 1;
+  display: grid; place-items: center;
+  border-radius: var(--radius-sm);
+  border: 2px solid rgba(var(--ivory-rgb), 0.15);
+  background: rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  transition: border-color var(--dur-fast), transform var(--dur-fast), background var(--dur-fast);
+}
+.avatar-option:hover { background: rgba(var(--ivory-rgb), 0.1); }
+.avatar-option[aria-checked="true"] { border-color: var(--gold-soft); background: var(--gold-dim); transform: scale(1.06); }
+
+/* -------------------------------------------------------------------- stats */
+.stats-panel { display: flex; flex-direction: column; gap: 0.9em; margin: 1.2em 0; }
+.stats-row { display: flex; justify-content: space-between; align-items: baseline; }
+.stats-row .stats-label { color: var(--ivory-dim); font-size: 0.9rem; }
+.stats-row .stats-value { font-family: var(--font-display); font-size: 1.4rem; color: var(--gold-soft); }
+.stats-empty { text-align: center; color: var(--ivory-dim); font-style: italic; padding: 1em 0; }
+
+/* ---------------------------------------------------------------------- qr */
+.qr-panel { display: flex; flex-direction: column; align-items: center; gap: 0.5em; margin-bottom: 1.4em; }
+.qr-panel canvas { background: #fff; border-radius: var(--radius-sm); padding: 10px; box-shadow: var(--shadow-md); }
+.qr-hint { color: var(--ivory-dim); font-size: 0.82rem; }
+
+/* --------------------------------------------------------------- emotes */
+.turn-banner-row { display: flex; align-items: center; justify-content: center; gap: 0.8em; min-height: 1.4em; }
+/* Fixed, not flow content - for the same reason as .emote-bar (see below):
+   flow content here can end up visually underneath the fixed, high
+   z-index hand wrap at typical viewport heights. */
+.last-trick-btn {
+  position: fixed;
+  top: 24px;
+  left: 18px;
+  z-index: 150;
+  font-size: 0.8rem;
+  background: rgba(var(--surface-rgb-2), 0.75);
+  border: 1px solid var(--gold-dim);
+  border-radius: 999px;
+  padding: 0.5em 1em;
+}
+/* Fixed, not flow content - so its height never competes with the fixed
+   hand wrap for space at the bottom of the viewport (see .your-hand-wrap). */
+.emote-bar {
+  position: fixed;
+  right: 18px;
+  bottom: 150px;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+}
+.emote-btn {
+  font-size: 1.2rem;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--gold-dim);
+  border-radius: 999px;
+  width: 38px; height: 38px;
+  display: grid; place-items: center;
+  cursor: pointer;
+  transition: transform var(--dur-fast), background var(--dur-fast);
+}
+.emote-btn:hover { background: rgba(var(--ivory-rgb), 0.12); transform: translateY(-2px); }
+.emote-layer { position: absolute; inset: 0; pointer-events: none; z-index: 8; }
+.emote-bubble {
+  position: absolute;
+  font-size: 1.8rem;
+  transform: translate(-50%, -50%);
+  animation: emote-pop 1.8s var(--ease-out) forwards;
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,0.5));
+}
+@keyframes emote-pop {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(0.4); }
+  15% { opacity: 1; transform: translate(-50%, -60%) scale(1.15); }
+  25% { transform: translate(-50%, -55%) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -90%) scale(0.9); }
+}
+.emote-anchor-north { top: 6%; left: 50%; }
+.emote-anchor-south { bottom: 22%; left: 50%; }
+.emote-anchor-west { left: 16%; top: 50%; }
+.emote-anchor-east { left: 84%; top: 50%; }
+
+/* ---------------------------------------------------------------- confetti */
+.confetti-layer { position: fixed; inset: 0; z-index: 300; pointer-events: none; overflow: hidden; }
+.confetti-piece { position: absolute; top: -10px; will-change: transform, opacity; border-radius: 2px; animation: confetti-fall linear forwards; }
+@keyframes confetti-fall {
+  to { transform: translate(var(--drift, 0), 108vh) rotate(var(--spin, 360deg)); opacity: 0.85; }
+}
+
+/* ---------------------------------------------------------- last trick */
+.last-trick-area { position: relative; height: 180px; margin: 1em 0; }
 
 /* -------------------------------------------------------------- screens */
 .screen { display: none; min-height: 100vh; padding: 2.5em 1.5em; }
@@ -222,7 +361,7 @@ input::placeholder { color: var(--ivory-faint); }
 .lan-room-list { display: flex; flex-direction: column; gap: 0.8em; }
 .lan-room-card {
   display: flex; justify-content: space-between; align-items: center;
-  background: rgba(8, 30, 24, 0.55);
+  background: rgba(var(--surface-rgb), 0.55);
   border: 1px solid var(--gold-dim);
   border-radius: var(--radius-md);
   padding: 1em 1.3em;
@@ -243,12 +382,12 @@ input::placeholder { color: var(--ivory-faint); }
   border-radius: var(--radius-md);
   padding: 1.1em;
   border: 1px solid var(--gold-dim);
-  background: rgba(8, 30, 24, 0.5);
+  background: rgba(var(--surface-rgb), 0.5);
   min-height: 92px;
   display: flex; flex-direction: column; justify-content: center; gap: 0.3em;
 }
-.seat-card.team-0 { border-left: 4px solid var(--team-a); background: linear-gradient(90deg, var(--team-a-soft), rgba(8, 30, 24, 0.5) 40%); }
-.seat-card.team-1 { border-left: 4px solid var(--team-b); background: linear-gradient(90deg, var(--team-b-soft), rgba(8, 30, 24, 0.5) 40%); }
+.seat-card.team-0 { border-left: 4px solid var(--team-a); background: linear-gradient(90deg, var(--team-a-soft), rgba(var(--surface-rgb), 0.5) 40%); }
+.seat-card.team-1 { border-left: 4px solid var(--team-b); background: linear-gradient(90deg, var(--team-b-soft), rgba(var(--surface-rgb), 0.5) 40%); }
 .seat-card.empty { opacity: 0.55; border-style: dashed; cursor: pointer; }
 .seat-card.empty:hover { opacity: 0.85; }
 .seat-card .seat-name { font-weight: 700; font-size: 1.05rem; display: flex; align-items: center; gap: 0.5em; }
@@ -279,14 +418,16 @@ input::placeholder { color: var(--ivory-faint); }
 
 .scoreboard {
   display: flex; gap: 1.4em; justify-content: center;
-  background: rgba(8, 20, 16, 0.6);
+  background: rgba(var(--surface-rgb-2), 0.6);
   border: 1px solid var(--gold-dim);
   border-radius: 999px;
   padding: 0.6em 1.6em;
   box-shadow: var(--shadow-md);
 }
 .score-pill { display: flex; align-items: center; gap: 0.6em; font-weight: 700; }
-.score-pill .score-num { font-family: var(--font-display); font-size: 1.3rem; }
+.score-pill .score-num { font-family: var(--font-display); font-size: 1.3rem; display: inline-block; }
+.score-pill .score-num.bump { animation: score-bump var(--dur-med) var(--ease-out); }
+@keyframes score-bump { 0% { transform: scale(1); } 40% { transform: scale(1.35); color: var(--gold-soft); } 100% { transform: scale(1); } }
 .score-pill.team-0 { color: var(--team-a-text); }
 .score-pill.team-1 { color: var(--team-b-text); }
 .score-target { color: var(--ivory-faint); font-size: 0.8rem; align-self: center; white-space: nowrap; }
@@ -325,7 +466,7 @@ input::placeholder { color: var(--ivory-faint); }
 .trump-indicator {
   position: absolute;
   top: -18px; left: 50%; transform: translateX(-50%);
-  background: rgba(8, 20, 16, 0.85);
+  background: rgba(var(--surface-rgb-2), 0.85);
   border: 1px solid var(--gold-dim);
   border-radius: 999px;
   padding: 0.4em 1.1em;
@@ -348,7 +489,7 @@ input::placeholder { color: var(--ivory-faint); }
 
 .seat-plaque {
   display: flex; align-items: center; gap: 0.5em;
-  background: rgba(8, 20, 16, 0.75);
+  background: rgba(var(--surface-rgb-2), 0.75);
   border-radius: 999px;
   padding: 0.35em 0.9em 0.35em 0.5em;
   border: 2px solid var(--gold-dim);
@@ -362,7 +503,7 @@ input::placeholder { color: var(--ivory-faint); }
 .seat-plaque.disconnected { opacity: 0.5; }
 @keyframes turn-pulse { 0%, 100% { box-shadow: 0 0 0 4px var(--gold-dim); } 50% { box-shadow: 0 0 0 7px rgba(199,154,62,0.15); } }
 
-.seat-avatar { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 0.75rem; font-weight: 800; color: var(--ink); }
+.seat-avatar { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 0.95rem; font-weight: 800; color: var(--ink); line-height: 1; overflow: hidden; }
 .seat-avatar.team-0 { background: var(--team-a); }
 .seat-avatar.team-1 { background: var(--team-b); }
 
@@ -432,6 +573,7 @@ input::placeholder { color: var(--ivory-faint); }
 .your-hand img.hand-card:hover:not(.disabled) { transform: translateY(-18px) scale(1.05); box-shadow: 0 14px 26px rgba(0,0,0,0.5); z-index: 5; position: relative; }
 .your-hand img.hand-card.disabled { opacity: 0.4; cursor: not-allowed; filter: grayscale(0.4); }
 .your-hand img.hand-card.playable { outline: 2px solid var(--gold-dim); outline-offset: -2px; }
+.your-hand img.hand-card.kbd-focus { transform: translateY(-18px) scale(1.05); box-shadow: 0 0 0 3px var(--gold-soft), 0 14px 26px rgba(0,0,0,0.5); z-index: 6; position: relative; }
 .your-hand img.hand-card.playing { animation: play-out var(--dur-med) var(--ease-out) forwards; }
 @keyframes play-out { to { opacity: 0; transform: translateY(-140px) scale(0.8); } }
 
@@ -519,9 +661,15 @@ input::placeholder { color: var(--ivory-faint); }
 
 /* ------------------------------------------------------- reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  :root:not([data-motion="full"]) *, :root:not([data-motion="full"]) *::before, :root:not([data-motion="full"]) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+/* Manual override from the settings panel, independent of the OS setting. */
+:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }

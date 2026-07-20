@@ -1,10 +1,21 @@
-import { GameSocket, loadSession, saveName, loadName, clearSession } from "./ws.js";
+import { GameSocket, loadSession, saveName, loadName, clearSession, loadAvatar, saveAvatar } from "./ws.js";
 import { getLanRooms, getServerInfo } from "./api.js";
 import { getCardFaceSrc, getCardBackSrc, warmCardCache } from "./cards.js";
+import { renderQrToCanvas } from "./qrcode.js";
+import { burstConfetti } from "./confetti.js";
+import { getStats, recordMatchResult, resetStats } from "./stats.js";
 import * as sound from "./sound.js";
 
 const POSITIONS = ["south", "west", "north", "east"];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Must match backend/game/room.py ALLOWED_AVATARS exactly.
+const AVATAR_CHOICES = ["\u{1F642}", "\u{1F60E}", "\u{1F920}", "\u{1F984}", "\u{1F98A}", "\u{1F431}", "\u{1F436}", "\u{1F43C}", "\u{1F438}", "\u{1F47B}", "\u{1F916}", "\u{1F9D9}"];
+// Must match backend/server.py ALLOWED_EMOTES exactly.
+const EMOTES = ["\u{1F44D}", "\u{1F44F}", "\u{1F602}", "\u{1F62E}", "\u{1F624}", "\u{1F614}", "\u{1F3C6}", "\u{1F631}"];
+
+const THEME_KEY = "dehla-pakad:theme";
+const MOTION_KEY = "dehla-pakad:motion";
 
 const socket = new GameSocket();
 let currentState = null;
@@ -12,6 +23,10 @@ let attemptingRejoin = false;
 let pendingJoinCode = null;
 let lanPollTimer = null;
 let processingChain = Promise.resolve();
+let selectedAvatar = loadAvatar();
+let lastCompletedTrick = null; // { cards, winnerSeat } - for the "last trick" recall overlay
+let lastScores = null; // [teamAScore, teamBScore] - for the scoreboard count-up bump
+let systemThemeQuery = null;
 
 // ------------------------------------------------------------- utilities
 function $(id) {
@@ -41,6 +56,8 @@ function suitDisplay(letter) {
 }
 function showScreen(name) {
   document.querySelectorAll(".screen").forEach((el) => el.classList.toggle("active", el.dataset.screen === name));
+  if (name !== "table") $("last-trick-btn").classList.add("hidden");
+  else updateLastTrickButton();
 }
 function showToast(message, isError = false) {
   const region = $("toast-region");
@@ -80,6 +97,12 @@ socket.on("state", (msg) => {
   processingChain = processingChain.then(() => processStateMessage(msg)).catch((err) => console.error(err));
 });
 
+socket.on("emote", (msg) => {
+  const mySeat = currentState?.your_seat;
+  if (mySeat === null || mySeat === undefined || msg.seat === null || msg.seat === undefined) return;
+  showEmoteBubble(msg.seat, mySeat, msg.emote);
+});
+
 function connectAndRejoin() {
   attemptingRejoin = true;
   const started = socket.rejoinSaved();
@@ -98,6 +121,9 @@ async function processStateMessage(msg) {
 
   if (event?.type === "game_started") {
     currentState = newState;
+    lastCompletedTrick = null;
+    lastScores = null;
+    updateLastTrickButton();
     showScreen("table");
     await showDealOverlay();
     render(newState);
@@ -108,6 +134,8 @@ async function processStateMessage(msg) {
   if (event?.type === "trick_won" || event?.type === "round_complete") {
     if (mySeat !== null && mySeat !== undefined && event.trick_cards) {
       renderTrickArea(event.trick_cards, mySeat);
+      lastCompletedTrick = { cards: event.trick_cards, winnerSeat: event.trick_winner_seat };
+      updateLastTrickButton();
       sound.sfxCardPlay();
       if (event.trump_revealed) sound.sfxTrumpReveal();
       await sleep(450);
@@ -118,8 +146,17 @@ async function processStateMessage(msg) {
     currentState = newState;
     if (event.type === "round_complete" && event.scoring) {
       render(newState);
+      const isSweep = event.scoring.clean_sweep !== null && event.scoring.clean_sweep !== undefined;
+      if (isSweep) burstConfetti($("confetti-layer"));
       await showRoundEndOverlay(event.scoring);
-      if (event.match_complete) sound.sfxMatchWin();
+      if (event.match_complete) {
+        sound.sfxMatchWin();
+        burstConfetti($("confetti-layer"), { count: 160, durationMs: 3400 });
+        if (mySeat !== null && mySeat !== undefined) {
+          const myTeam = mySeat % 2;
+          recordMatchResult(event.match_winner === myTeam, isSweep && event.scoring.clean_sweep === myTeam);
+        }
+      }
       render(newState);
       return;
     }
@@ -228,6 +265,120 @@ function animateTrickCollect(mySeat, winnerSeat) {
   });
 }
 
+// ------------------------------------------------------------- last trick
+function updateLastTrickButton() {
+  $("last-trick-btn").classList.toggle("hidden", !lastCompletedTrick);
+}
+
+function showLastTrickOverlay() {
+  if (!lastCompletedTrick || !currentState) return;
+  const mySeat = currentState.your_seat;
+  if (mySeat === null || mySeat === undefined) return;
+  renderTrickArea(lastCompletedTrick.cards, mySeat, "last-trick-area");
+  const winner = currentState.players.find((p) => p.seat === lastCompletedTrick.winnerSeat);
+  $("last-trick-winner").textContent = winner ? `Won by ${winner.name} (${teamLabel(lastCompletedTrick.winnerSeat % 2)})` : "";
+  $("last-trick-overlay").classList.remove("hidden");
+}
+
+// ------------------------------------------------------------------ emotes
+function buildEmoteBar() {
+  const bar = $("emote-bar");
+  bar.innerHTML = "";
+  for (const emote of EMOTES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "emote-btn";
+    btn.textContent = emote;
+    btn.setAttribute("aria-label", "Send reaction");
+    btn.addEventListener("click", () => socket.sendEmote(emote));
+    bar.appendChild(btn);
+  }
+}
+
+function showEmoteBubble(fromSeat, mySeat, emote) {
+  const pos = POSITIONS[(fromSeat - mySeat + 4) % 4];
+  const layer = $("emote-layer");
+  if (!layer) return;
+  const bubble = document.createElement("span");
+  bubble.className = `emote-bubble emote-anchor-${pos}`;
+  bubble.textContent = emote;
+  layer.appendChild(bubble);
+  setTimeout(() => bubble.remove(), 2000);
+}
+
+// ------------------------------------------------------------------ avatars
+function buildAvatarPicker() {
+  const picker = $("avatar-picker");
+  picker.innerHTML = "";
+  for (const avatar of AVATAR_CHOICES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "avatar-option";
+    btn.textContent = avatar;
+    btn.setAttribute("role", "radio");
+    btn.setAttribute("aria-checked", String(avatar === selectedAvatar));
+    btn.addEventListener("click", () => {
+      selectedAvatar = avatar;
+      saveAvatar(avatar);
+      picker.querySelectorAll(".avatar-option").forEach((el) => el.setAttribute("aria-checked", String(el.textContent === avatar)));
+    });
+    picker.appendChild(btn);
+  }
+}
+
+// ------------------------------------------------------------------ theme & motion
+function applySettings() {
+  const theme = localStorage.getItem(THEME_KEY) || "auto";
+  const motion = localStorage.getItem(MOTION_KEY) || "auto";
+  $("settings-theme").value = theme;
+  $("settings-motion").value = motion;
+  applyTheme(theme);
+  applyMotion(motion);
+}
+
+function applyTheme(value) {
+  localStorage.setItem(THEME_KEY, value);
+  if (systemThemeQuery) {
+    systemThemeQuery.onchange = null;
+    systemThemeQuery = null;
+  }
+  if (value === "light") {
+    document.documentElement.dataset.theme = "light";
+  } else if (value === "dark") {
+    document.documentElement.dataset.theme = "dark";
+  } else {
+    systemThemeQuery = window.matchMedia("(prefers-color-scheme: light)");
+    const sync = () => {
+      document.documentElement.dataset.theme = systemThemeQuery.matches ? "light" : "dark";
+    };
+    systemThemeQuery.onchange = sync;
+    sync();
+  }
+}
+
+function applyMotion(value) {
+  localStorage.setItem(MOTION_KEY, value);
+  if (value === "auto") delete document.documentElement.dataset.motion;
+  else document.documentElement.dataset.motion = value;
+}
+
+// -------------------------------------------------------------------- stats
+function renderStats() {
+  const stats = getStats();
+  const panel = $("stats-panel");
+  if (stats.played === 0) {
+    panel.innerHTML = '<p class="stats-empty">No matches finished on this device yet - go win one.</p>';
+    return;
+  }
+  const winRate = Math.round((stats.won / stats.played) * 100);
+  panel.innerHTML = `
+    <div class="stats-row"><span class="stats-label">Matches played</span><span class="stats-value">${stats.played}</span></div>
+    <div class="stats-row"><span class="stats-label">Matches won</span><span class="stats-value">${stats.won}</span></div>
+    <div class="stats-row"><span class="stats-label">Win rate</span><span class="stats-value">${winRate}%</span></div>
+    <div class="stats-row"><span class="stats-label">Clean sweeps won</span><span class="stats-value">${stats.cleanSweepsWon}</span></div>
+  `;
+}
+
 // ---------------------------------------------------------------- lobby
 function renderLobby(state) {
   $("lobby-room-name").textContent = state.room_name;
@@ -244,7 +395,7 @@ function renderLobby(state) {
     card.className = `seat-card ${player ? "team-" + team : "empty"}`;
     if (player) {
       card.innerHTML = `
-        <div class="seat-name"><span class="dot team-${team}"></span>${escapeHtml(player.name)}
+        <div class="seat-name"><span class="dot team-${team}"></span>${escapeHtml(player.avatar || "")} ${escapeHtml(player.name)}
           ${player.is_host ? '<span class="seat-tag host">host</span>' : ""}
           ${!player.connected ? '<span class="seat-tag disconnected">offline</span>' : ""}
         </div>
@@ -322,18 +473,23 @@ function tensIconsHtml(cards) {
 
 function renderScoreboard(match, round) {
   const tens = round.tens_captured_live || { 0: [], 1: [] };
+  const bumped = [
+    lastScores !== null && match.scores[0] !== lastScores[0],
+    lastScores !== null && match.scores[1] !== lastScores[1],
+  ];
+  lastScores = [match.scores[0], match.scores[1]];
   $("scoreboard").innerHTML = `
     <div class="score-pill team-0">
       <span class="dot team-0"></span>
       <div class="score-pill-text">
-        <div class="score-pill-main">Team A <span class="score-num">${match.scores[0]}</span></div>
+        <div class="score-pill-main">Team A <span class="score-num${bumped[0] ? " bump" : ""}">${match.scores[0]}</span></div>
         <div class="score-pill-sub">Tricks ${round.tricks_won[0]} &middot; 10s ${tensIconsHtml(tens[0])}</div>
       </div>
     </div>
     <div class="score-target">first to ${match.target_score}</div>
     <div class="score-pill team-1">
       <div class="score-pill-text score-pill-text-right">
-        <div class="score-pill-main">Team B <span class="score-num">${match.scores[1]}</span></div>
+        <div class="score-pill-main">Team B <span class="score-num${bumped[1] ? " bump" : ""}">${match.scores[1]}</span></div>
         <div class="score-pill-sub">Tricks ${round.tricks_won[1]} &middot; 10s ${tensIconsHtml(tens[1])}</div>
       </div>
       <span class="dot team-1"></span>
@@ -364,14 +520,14 @@ function renderSeats(state, round, mySeat) {
       const count = typeof raw === "number" ? raw : raw?.length ?? 0;
       const plaque = document.createElement("div");
       plaque.className = `seat-plaque team-${team}${isActive ? " active-turn" : ""}${player && !player.connected ? " disconnected" : ""}`;
-      plaque.innerHTML = `<span class="seat-avatar team-${team}">${initials(player?.name)}</span>${escapeHtml(player?.name || "Empty seat")}<span class="card-count-badge">${count}</span>`;
+      plaque.innerHTML = `<span class="seat-avatar team-${team}">${player?.avatar ? escapeHtml(player.avatar) : initials(player?.name)}</span>${escapeHtml(player?.name || "Empty seat")}<span class="card-count-badge">${count}</span>`;
       container.appendChild(plaque);
     }
   }
 }
 
-function renderTrickArea(currentTrick, mySeat) {
-  const el = $("trick-area");
+function renderTrickArea(currentTrick, mySeat, targetId = "trick-area") {
+  const el = $(targetId);
   el.innerHTML = "";
   for (const play of currentTrick) {
     const pos = POSITIONS[(play.seat - mySeat + 4) % 4];
@@ -397,8 +553,16 @@ function renderYourHand(round, mySeat) {
     img.className = "hand-card";
     img.src = getCardFaceSrc(card.code);
     img.alt = card.code;
-    if (!isMyTurn || !legalCodes.has(card.code)) img.classList.add("disabled");
-    else img.classList.add("playable");
+    const isPlayable = isMyTurn && legalCodes.has(card.code);
+    if (!isPlayable) {
+      img.classList.add("disabled");
+      img.tabIndex = -1;
+    } else {
+      img.classList.add("playable");
+      img.tabIndex = 0;
+    }
+    img.addEventListener("focus", () => img.classList.add("kbd-focus"));
+    img.addEventListener("blur", () => img.classList.remove("kbd-focus"));
     img.addEventListener("click", () => {
       if (!isMyTurn || !legalCodes.has(card.code)) {
         sound.sfxError();
@@ -410,6 +574,28 @@ function renderYourHand(round, mySeat) {
     });
     el.appendChild(img);
   }
+}
+
+function wireHandKeyboardNav() {
+  $("your-hand").addEventListener("keydown", (ev) => {
+    if (!["ArrowLeft", "ArrowRight", "Enter", " "].includes(ev.key)) return;
+    const playable = Array.from($("your-hand").querySelectorAll("img.hand-card.playable"));
+    if (!playable.length) return;
+    const focused = document.activeElement;
+    if (ev.key === "Enter" || ev.key === " ") {
+      if (playable.includes(focused)) {
+        ev.preventDefault();
+        focused.click();
+      }
+      return;
+    }
+    ev.preventDefault();
+    const idx = playable.indexOf(focused);
+    let next;
+    if (idx === -1) next = ev.key === "ArrowRight" ? 0 : playable.length - 1;
+    else next = (idx + (ev.key === "ArrowRight" ? 1 : -1) + playable.length) % playable.length;
+    playable[next].focus();
+  });
 }
 
 function renderTurnBanner(state, round, mySeat) {
@@ -518,7 +704,7 @@ function wireStaticHandlers() {
     if (pendingJoinCode) {
       const code = pendingJoinCode;
       pendingJoinCode = null;
-      socket.joinRoom(name, code);
+      socket.joinRoom(name, code, selectedAvatar);
     } else {
       showScreen("menu");
     }
@@ -548,7 +734,7 @@ function wireStaticHandlers() {
     sound.primeAudio();
     const roomName = $("host-room-name").value.trim();
     const targetScore = parseInt($("host-target-score").value, 10) || 100;
-    socket.createRoom(loadName(), roomName, targetScore);
+    socket.createRoom(loadName(), roomName, targetScore, selectedAvatar);
   });
 
   const joinCodeInput = $("join-code");
@@ -563,7 +749,7 @@ function wireStaticHandlers() {
       showToast("Enter the 5-letter table code", true);
       return;
     }
-    socket.joinRoom(loadName(), code);
+    socket.joinRoom(loadName(), code, selectedAvatar);
   });
 
   $("copy-code-btn").addEventListener("click", async () => {
@@ -585,6 +771,35 @@ function wireStaticHandlers() {
       showToast("Could not copy", true);
     }
   });
+  $("show-qr-btn").addEventListener("click", async () => {
+    if (!currentState) return;
+    const panel = $("qr-panel");
+    const willShow = panel.classList.contains("hidden");
+    if (willShow) {
+      const link = await buildJoinLink(currentState.room_code);
+      renderQrToCanvas($("qr-canvas"), link);
+    }
+    panel.classList.toggle("hidden", !willShow);
+  });
+
+  $("menu-stats-btn").addEventListener("click", () => {
+    renderStats();
+    showScreen("stats");
+  });
+  $("stats-reset-btn").addEventListener("click", () => {
+    resetStats();
+    renderStats();
+  });
+
+  $("settings-toggle").addEventListener("click", () => $("settings-overlay").classList.remove("hidden"));
+  $("settings-close").addEventListener("click", () => $("settings-overlay").classList.add("hidden"));
+  $("settings-theme").addEventListener("change", (ev) => applyTheme(ev.target.value));
+  $("settings-motion").addEventListener("change", (ev) => applyMotion(ev.target.value));
+
+  $("last-trick-btn").addEventListener("click", showLastTrickOverlay);
+  $("last-trick-close").addEventListener("click", () => $("last-trick-overlay").classList.add("hidden"));
+
+  wireHandKeyboardNav();
 
   $("start-game-btn").addEventListener("click", () => {
     const val = parseInt($("lobby-target-score").value, 10);
@@ -612,6 +827,9 @@ function wireStaticHandlers() {
 function boot() {
   warmCardCache();
   wireStaticHandlers();
+  buildAvatarPicker();
+  buildEmoteBar();
+  applySettings();
 
   const params = new URLSearchParams(location.search);
   pendingJoinCode = params.get("join")?.trim().toUpperCase() || null;
@@ -629,7 +847,7 @@ function boot() {
   } else if (pendingJoinCode && savedName) {
     const code = pendingJoinCode;
     pendingJoinCode = null;
-    socket.joinRoom(savedName, code);
+    socket.joinRoom(savedName, code, selectedAvatar);
   } else if (savedName) {
     showScreen("menu");
   } else {

@@ -29,6 +29,10 @@ HTTP_PORT = 8000  # overridden by --port before uvicorn.run() below
 registry = RoomRegistry()
 discovery: Optional[LanDiscovery] = None
 
+# Quick reactions are a closed set (not free text) so the relay can stay a
+# dumb, unvalidated-content-free fan-out with no moderation surface.
+ALLOWED_EMOTES = {"\U0001F44D", "\U0001F44F", "\U0001F602", "\U0001F62E", "\U0001F624", "\U0001F614", "\U0001F3C6", "\U0001F631"}
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -112,7 +116,7 @@ async def _handle_first_message(websocket: WebSocket, msg: dict) -> Tuple[Option
         if msg_type == "create_room":
             target_score = msg.get("target_score", 100)
             room = registry.create_room(msg.get("room_name", ""), target_score=int(target_score))
-            player = room.add_player(msg.get("player_name", ""))
+            player = room.add_player(msg.get("player_name", ""), avatar=msg.get("avatar"))
             return room, player.player_id
 
         if msg_type == "join_room":
@@ -120,7 +124,7 @@ async def _handle_first_message(websocket: WebSocket, msg: dict) -> Tuple[Option
             if room is None:
                 await websocket.send_json({"type": "error", "message": "room not found"})
                 return None, None
-            player = room.add_player(msg.get("player_name", ""))
+            player = room.add_player(msg.get("player_name", ""), avatar=msg.get("avatar"))
             return room, player.player_id
 
         if msg_type == "rejoin":
@@ -169,6 +173,18 @@ async def _handle_action(room: Room, player_id: str, msg: dict) -> None:
         elif msg_type == "leave":
             room.leave(player_id)
             await manager.broadcast_state(room, event={"type": "player_left"})
+
+        elif msg_type == "emote":
+            emote = msg.get("emote", "")
+            if emote not in ALLOWED_EMOTES:
+                raise RoomError("unknown reaction")
+            player = room.players.get(player_id)
+            if player is None:
+                raise RoomError("unknown player")
+            await manager.broadcast_raw(
+                room.code,
+                {"type": "emote", "player_id": player_id, "seat": player.seat, "emote": emote},
+            )
 
         else:
             await manager.send_error(room.code, player_id, f"unknown action: {msg_type!r}")

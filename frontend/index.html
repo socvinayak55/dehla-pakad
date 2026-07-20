@@ -12,10 +12,42 @@
 
     <div id="toast-region" class="toast-region" aria-live="polite"></div>
 
-    <button id="mute-toggle" class="icon-btn mute-toggle" type="button" aria-label="Toggle sound" aria-pressed="false">
-      <svg viewBox="0 0 24 24" class="icon-sound-on"><path fill="currentColor" d="M4 9v6h4l5 5V4L8 9H4z"/><path fill="currentColor" d="M16.5 12a4.5 4.5 0 0 0-2.3-3.9v7.8a4.5 4.5 0 0 0 2.3-3.9zM14.2 4v2.1c3 .9 5.3 3.6 5.3 6.9s-2.3 6-5.3 6.9V22c4.1-.9 7.3-4.5 7.3-9s-3.2-8.1-7.3-9z"/></svg>
-      <svg viewBox="0 0 24 24" class="icon-sound-off"><path fill="currentColor" d="M4 9v6h4l5 5V4L8 9H4z"/><path fill="currentColor" d="m19.8 8.6-1.4-1.4-2.5 2.5-2.5-2.5-1.4 1.4 2.5 2.5-2.5 2.5 1.4 1.4 2.5-2.5 2.5 2.5 1.4-1.4-2.5-2.5z"/></svg>
-    </button>
+    <div class="header-icons">
+      <button id="settings-toggle" class="icon-btn settings-toggle" type="button" aria-label="Open settings" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24"><path fill="currentColor" d="M19.4 13a7.4 7.4 0 0 0 .06-1 7.4 7.4 0 0 0-.06-1l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.5 7.5 0 0 0-1.73-1L14.5 2.6a.5.5 0 0 0-.49-.4h-3.84a.5.5 0 0 0-.49.4l-.4 2.6a7.5 7.5 0 0 0-1.73 1l-2.39-.96a.5.5 0 0 0-.6.22L2.64 8.78a.5.5 0 0 0 .12.64L4.8 11a7.4 7.4 0 0 0 0 2l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96a7.5 7.5 0 0 0 1.73 1l.4 2.6a.5.5 0 0 0 .49.4h3.84a.5.5 0 0 0 .49-.4l.4-2.6a7.5 7.5 0 0 0 1.73-1l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64L19.4 13zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+      </button>
+      <button id="mute-toggle" class="icon-btn mute-toggle" type="button" aria-label="Toggle sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" class="icon-sound-on"><path fill="currentColor" d="M4 9v6h4l5 5V4L8 9H4z"/><path fill="currentColor" d="M16.5 12a4.5 4.5 0 0 0-2.3-3.9v7.8a4.5 4.5 0 0 0 2.3-3.9zM14.2 4v2.1c3 .9 5.3 3.6 5.3 6.9s-2.3 6-5.3 6.9V22c4.1-.9 7.3-4.5 7.3-9s-3.2-8.1-7.3-9z"/></svg>
+        <svg viewBox="0 0 24 24" class="icon-sound-off"><path fill="currentColor" d="M4 9v6h4l5 5V4L8 9H4z"/><path fill="currentColor" d="m19.8 8.6-1.4-1.4-2.5 2.5-2.5-2.5-1.4 1.4 2.5 2.5-2.5 2.5 1.4 1.4 2.5-2.5 2.5 2.5 1.4-1.4-2.5-2.5z"/></svg>
+      </button>
+    </div>
+
+    <button id="last-trick-btn" class="link-btn last-trick-btn hidden" type="button">last trick</button>
+
+    <div class="overlay hidden" id="settings-overlay">
+      <div class="overlay-panel settings-panel" role="dialog" aria-label="Settings">
+        <h2>Settings</h2>
+        <div class="settings-row">
+          <label for="settings-theme">Theme</label>
+          <select id="settings-theme">
+            <option value="auto">Match system</option>
+            <option value="dark">Dark (felt table)</option>
+            <option value="light">Light</option>
+          </select>
+        </div>
+        <div class="settings-row">
+          <label for="settings-motion">Motion</label>
+          <select id="settings-motion">
+            <option value="auto">Match system</option>
+            <option value="full">Full animations</option>
+            <option value="reduced">Reduce motion</option>
+          </select>
+        </div>
+        <button id="settings-close" class="btn btn-primary btn-block" type="button">Done</button>
+      </div>
+    </div>
+
+    <div class="confetti-layer hidden" id="confetti-layer" aria-hidden="true"></div>
 
     <!-- ============================================================ NAME -->
     <section id="screen-name" class="screen" data-screen="name">
@@ -25,6 +57,8 @@
         <form id="name-form" class="panel panel-narrow">
           <label for="name-input">What should we call you at the table?</label>
           <input id="name-input" name="name" maxlength="24" autocomplete="off" placeholder="Your name" required />
+          <label id="avatar-picker-label">Pick an avatar</label>
+          <div class="avatar-picker" id="avatar-picker" role="radiogroup" aria-labelledby="avatar-picker-label"></div>
           <button type="submit" class="btn btn-primary btn-block">Sit down</button>
         </form>
       </div>
@@ -39,7 +73,18 @@
           <button id="menu-host-btn" class="btn btn-primary btn-block btn-large" type="button">Host a table</button>
           <button id="menu-join-btn" class="btn btn-secondary btn-block btn-large" type="button">Join by code</button>
           <button id="menu-browse-btn" class="btn btn-secondary btn-block btn-large" type="button">Browse LAN tables</button>
+          <button id="menu-stats-btn" class="btn btn-ghost btn-block" type="button">Your stats</button>
         </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ STATS -->
+    <section id="screen-stats" class="screen" data-screen="stats">
+      <div class="menu-wrap">
+        <button class="link-btn back-btn" data-back="menu" type="button">&larr; Back</button>
+        <h2 class="screen-title">Your stats</h2>
+        <div class="panel stats-panel" id="stats-panel"></div>
+        <button id="stats-reset-btn" class="link-btn" type="button">Reset stats</button>
       </div>
     </section>
 
@@ -93,12 +138,18 @@
               Code <span id="lobby-room-code" class="room-code"></span>
               <button id="copy-code-btn" class="link-btn" type="button">copy</button>
               <button id="copy-link-btn" class="link-btn" type="button">copy join link</button>
+              <button id="show-qr-btn" class="link-btn" type="button">show QR code</button>
             </p>
           </div>
           <button id="leave-lobby-btn" class="btn btn-ghost" type="button">Leave</button>
         </div>
 
         <div class="seat-grid" id="lobby-seats"></div>
+
+        <div class="qr-panel hidden" id="qr-panel">
+          <canvas id="qr-canvas" width="180" height="180"></canvas>
+          <p class="qr-hint">Scan to join this table</p>
+        </div>
 
         <div class="lobby-controls panel">
           <div class="target-score-row">
@@ -129,12 +180,29 @@
           <div class="seat seat-west" id="seat-pos-west"></div>
 
           <div class="trick-area" id="trick-area"></div>
+          <div class="emote-layer" id="emote-layer"></div>
         </div>
 
-        <div class="turn-banner" id="turn-banner"></div>
+        <div class="turn-banner-row">
+          <div class="turn-banner" id="turn-banner"></div>
+        </div>
 
         <div class="your-hand-wrap">
           <div class="your-hand" id="your-hand"></div>
+        </div>
+
+        <!-- Placed after the hand in DOM order (though it renders as a
+             fixed dock, see .emote-bar) so Tab reaches playable cards
+             before these reaction buttons. -->
+        <div class="emote-bar" id="emote-bar"></div>
+      </div>
+
+      <div class="overlay hidden" id="last-trick-overlay">
+        <div class="overlay-panel">
+          <h2>Last Trick</h2>
+          <div class="trick-area last-trick-area" id="last-trick-area"></div>
+          <p class="hint-text" id="last-trick-winner"></p>
+          <button id="last-trick-close" class="btn btn-primary" type="button">Close</button>
         </div>
       </div>
 

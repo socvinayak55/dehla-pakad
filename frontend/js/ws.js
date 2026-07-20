@@ -32,13 +32,24 @@ export function saveName(name) {
   localStorage.setItem(NAME_KEY, name);
 }
 
+const AVATAR_KEY = "dehla-pakad:avatar";
+export const DEFAULT_AVATAR = "\u{1F642}";
+
+export function loadAvatar() {
+  return localStorage.getItem(AVATAR_KEY) || DEFAULT_AVATAR;
+}
+
+export function saveAvatar(avatar) {
+  localStorage.setItem(AVATAR_KEY, avatar);
+}
+
 const RECONNECT_BASE_MS = 800;
 const RECONNECT_MAX_MS = 8000;
 
 export class GameSocket {
   constructor() {
     this.ws = null;
-    this._listeners = { open: [], close: [], state: [], error: [], session: [] };
+    this._listeners = { open: [], close: [], state: [], error: [], session: [], emote: [] };
     this._pendingFirst = null;
     this._reconnectAttempts = 0;
     this._manualClose = false;
@@ -92,6 +103,8 @@ export class GameSocket {
         this._emit("state", msg);
       } else if (msg.type === "error") {
         this._emit("error", msg);
+      } else if (msg.type === "emote") {
+        this._emit("emote", msg);
       }
     });
 
@@ -101,14 +114,14 @@ export class GameSocket {
     });
   }
 
-  createRoom(playerName, roomName, targetScore) {
+  createRoom(playerName, roomName, targetScore, avatar) {
     saveName(playerName);
-    this._open({ type: "create_room", player_name: playerName, room_name: roomName, target_score: targetScore });
+    this._open({ type: "create_room", player_name: playerName, room_name: roomName, target_score: targetScore, avatar });
   }
 
-  joinRoom(playerName, roomCode) {
+  joinRoom(playerName, roomCode, avatar) {
     saveName(playerName);
-    this._open({ type: "join_room", player_name: playerName, room_code: roomCode });
+    this._open({ type: "join_room", player_name: playerName, room_code: roomCode, avatar });
   }
 
   /** Attempt to resume a saved session. Returns false if there was nothing to resume. */
@@ -155,6 +168,9 @@ export class GameSocket {
   }
   playAgain() {
     return this.send({ type: "play_again" });
+  }
+  sendEmote(emote) {
+    return this.send({ type: "emote", emote });
   }
 
   close() {

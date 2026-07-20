@@ -55,6 +55,19 @@ class ConnectionManager:
         for player_id in list(self._sockets.get(room.code, {}).keys()):
             await self.send_state(room, player_id, event)
 
+    async def broadcast_raw(self, room_code: str, payload: dict, exclude_player_id: Optional[str] = None) -> None:
+        """Fan out an ephemeral message (e.g. an emote) to every connected
+        socket in a room as-is, with no per-player state filtering - used
+        for transient UI events that aren't part of game state."""
+        for player_id, ws in list(self._sockets.get(room_code, {}).items()):
+            if player_id == exclude_player_id:
+                continue
+            try:
+                await ws.send_json(payload)
+            except Exception:
+                logger.debug("broadcast_raw failed for player %s in room %s", player_id, room_code)
+                self.disconnect(room_code, player_id)
+
     async def send_error(self, room_code: str, player_id: str, message: str) -> None:
         ws = self._sockets.get(room_code, {}).get(player_id)
         if ws is None:
